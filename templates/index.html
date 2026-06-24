@@ -1,0 +1,1486 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>PixelLab — Python & ML Image Editor Dashboard</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500;700&display=swap');
+
+  :root {
+    --bg: #0b0b0e;
+    --surface: #121217;
+    --surface2: #1a1a24;
+    --border: #262635;
+    --border-hover: #3b3b4f;
+    --accent: #6366f1;
+    --accent-glow: rgba(99, 102, 241, 0.15);
+    --accent2: #a855f7;
+    --text: #f4f4f7;
+    --muted: #8585a3;
+    --success: #10b981;
+    --danger: #ef4444;
+    --code-bg: #09090c;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: 'Plus Jakarta Sans', sans-serif;
+    min-height: 100vh;
+    overflow-x: hidden;
+  }
+
+  /* ── Header ── */
+  header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 16px 40px;
+    border-bottom: 1px solid var(--border);
+    backdrop-filter: blur(12px);
+    position: sticky; top: 0; z-index: 100;
+    background: rgba(11, 11, 14, 0.85);
+  }
+  .logo {
+    font-family: 'Plus Jakarta Sans', sans-serif;
+    font-weight: 800;
+    font-size: 1.4rem;
+    letter-spacing: -0.5px;
+    background: linear-gradient(135deg, var(--accent), var(--accent2));
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+  }
+  .logo span { opacity: 0.6; -webkit-text-fill-color: #8585a3; }
+  
+  .status-pill {
+    font-size: 0.75rem;
+    font-family: 'JetBrains Mono', monospace;
+    padding: 6px 14px;
+    border-radius: 20px;
+    border: 1px solid var(--border);
+    color: var(--muted);
+    background: var(--surface);
+    transition: all 0.3s;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .status-pill.ready { border-color: var(--success); color: var(--success); }
+  .status-pill.loading { border-color: var(--accent); color: var(--accent); }
+
+  /* ── Main Layout ── */
+  main {
+    max-width: 1400px;
+    margin: 0 auto;
+    padding: 32px 24px;
+  }
+
+  /* ── Upload Zone ── */
+  #upload-zone {
+    border: 2px dashed var(--border);
+    border-radius: 24px;
+    padding: 100px 40px;
+    text-align: center;
+    cursor: pointer;
+    transition: all 0.3s ease;
+    background: var(--surface);
+    position: relative;
+    overflow: hidden;
+    max-width: 800px;
+    margin: 40px auto;
+  }
+  #upload-zone::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background: radial-gradient(circle at 50% 0%, rgba(99,102,241,0.06) 0%, transparent 70%);
+    pointer-events: none;
+  }
+  #upload-zone:hover {
+    border-color: var(--accent);
+    background: rgba(99,102,241,0.02);
+    box-shadow: 0 0 30px rgba(99, 102, 241, 0.05);
+  }
+  .upload-icon {
+    width: 72px; height: 72px;
+    margin: 0 auto 24px;
+    background: linear-gradient(135deg, var(--accent), var(--accent2));
+    border-radius: 20px;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 32px;
+    box-shadow: 0 8px 20px rgba(99, 102, 241, 0.2);
+  }
+  #upload-zone h2 {
+    font-size: 1.6rem;
+    font-weight: 700;
+    margin-bottom: 10px;
+    color: var(--text);
+  }
+  #upload-zone p {
+    color: var(--muted);
+    font-size: 0.95rem;
+    margin-bottom: 28px;
+  }
+  .upload-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    padding: 14px 32px;
+    background: linear-gradient(135deg, var(--accent), var(--accent2));
+    border: none;
+    border-radius: 12px;
+    color: white;
+    font-family: 'Plus Jakarta Sans', sans-serif;
+    font-size: 0.95rem;
+    font-weight: 600;
+    cursor: pointer;
+    transition: all 0.2s;
+  }
+  .upload-btn:hover {
+    opacity: 0.9;
+    transform: translateY(-2px);
+    box-shadow: 0 6px 15px rgba(99, 102, 241, 0.3);
+  }
+  #file-input { display: none; }
+
+  /* ── Editor Workspace ── */
+  #editor { display: none; }
+  .editor-grid {
+    display: grid;
+    grid-template-columns: 1fr 340px;
+    gap: 24px;
+    align-items: start;
+    margin-bottom: 24px;
+  }
+
+  /* ── Canvas Panel ── */
+  .canvas-panel {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 24px;
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+  }
+  .canvas-toolbar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 16px 24px;
+    border-bottom: 1px solid var(--border);
+    background: rgba(18, 18, 23, 0.5);
+  }
+  .canvas-toolbar h3 {
+    font-size: 0.95rem;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 1px;
+    color: var(--muted);
+  }
+  .canvas-toolbar span {
+    font-size: 0.8rem;
+    font-family: 'JetBrains Mono', monospace;
+    color: var(--accent);
+    background: var(--accent-glow);
+    padding: 4px 10px;
+    border-radius: 6px;
+  }
+  .canvas-wrapper {
+    padding: 32px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 480px;
+    position: relative;
+    background: #09090c;
+  }
+  #main-canvas {
+    max-width: 100%;
+    max-height: 540px;
+    border-radius: 12px;
+    display: block;
+    box-shadow: 0 12px 50px rgba(0,0,0,0.6);
+    transition: transform 0.3s;
+  }
+  /* Crop overlay overlaying canvas */
+  #crop-box {
+    display: none;
+    position: absolute;
+    border: 2px dashed var(--accent);
+    background: rgba(99, 102, 241, 0.15);
+    cursor: move;
+  }
+  .crop-resizer {
+    position: absolute;
+    width: 8px; height: 8px;
+    background: white;
+    border: 2px solid var(--accent);
+    border-radius: 50%;
+  }
+  .resizer-se { right: -5px; bottom: -5px; cursor: se-resize; }
+
+  /* ── Sidebar ── */
+  .side-panel {
+    display: flex;
+    flex-direction: column;
+    gap: 20px;
+  }
+  .panel-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 20px;
+    overflow: hidden;
+  }
+  .panel-header {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 16px 20px;
+    background: var(--surface2);
+    border-bottom: 1px solid var(--border);
+  }
+  .panel-header h3 {
+    font-size: 0.95rem;
+    font-weight: 600;
+  }
+  .panel-body { padding: 20px; }
+
+  /* ── Mode Tabs ── */
+  .mode-tabs {
+    display: flex;
+    background: var(--surface);
+    padding: 4px;
+    border-radius: 14px;
+    border: 1px solid var(--border);
+  }
+  .tab-btn {
+    flex: 1;
+    padding: 12px;
+    border: none;
+    border-radius: 10px;
+    background: transparent;
+    color: var(--muted);
+    font-family: 'Plus Jakarta Sans', sans-serif;
+    font-size: 0.9rem;
+    font-weight: 600;
+    cursor: pointer;
+    transition: all 0.2s;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+  }
+  .tab-btn.active {
+    background: var(--surface2);
+    color: var(--text);
+    box-shadow: 0 4px 10px rgba(0,0,0,0.2);
+  }
+
+  /* ── Filter Grid ── */
+  .filter-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 10px;
+    margin-bottom: 20px;
+  }
+  .filter-btn {
+    padding: 12px 8px;
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    background: var(--surface2);
+    color: var(--text);
+    font-family: 'Plus Jakarta Sans', sans-serif;
+    font-size: 0.85rem;
+    font-weight: 550;
+    cursor: pointer;
+    text-align: center;
+    transition: all 0.2s;
+  }
+  .filter-btn:hover {
+    border-color: var(--accent);
+    background: rgba(99, 102, 241, 0.05);
+  }
+  .filter-btn.active {
+    border-color: var(--accent);
+    background: var(--accent-glow);
+    color: var(--accent);
+    box-shadow: inset 0 0 10px rgba(99, 102, 241, 0.1);
+  }
+
+  /* ── Sliders ── */
+  .slider-group {
+    border-top: 1px solid var(--border);
+    padding-top: 18px;
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+  }
+  .slider-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 6px;
+  }
+  .slider-row label {
+    font-size: 0.85rem;
+    color: var(--muted);
+    font-weight: 500;
+  }
+  .slider-row .val {
+    font-size: 0.85rem;
+    font-family: 'JetBrains Mono', monospace;
+    color: var(--accent);
+    font-weight: 600;
+  }
+  input[type=range] {
+    width: 100%;
+    height: 6px;
+    -webkit-appearance: none;
+    background: var(--border);
+    border-radius: 6px;
+    outline: none;
+    cursor: pointer;
+  }
+  input[type=range]::-webkit-slider-thumb {
+    -webkit-appearance: none;
+    width: 16px; height: 16px;
+    border-radius: 50%;
+    background: var(--accent);
+    cursor: pointer;
+    box-shadow: 0 0 0 4px rgba(99,102,241,0.25);
+    transition: transform 0.1s;
+  }
+  input[type=range]::-webkit-slider-thumb:hover {
+    transform: scale(1.2);
+  }
+
+  /* ── Crop Controls ── */
+  #crop-section { display: none; }
+  .crop-inputs {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 12px;
+    margin-bottom: 20px;
+  }
+  .input-group label {
+    display: block;
+    font-size: 0.75rem;
+    color: var(--muted);
+    margin-bottom: 6px;
+    font-family: 'JetBrains Mono', monospace;
+    text-transform: uppercase;
+  }
+  .input-group input {
+    width: 100%;
+    padding: 10px 12px;
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    color: var(--text);
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 0.85rem;
+    outline: none;
+    transition: all 0.2s;
+  }
+  .input-group input:focus {
+    border-color: var(--accent);
+    box-shadow: 0 0 0 3px var(--accent-glow);
+  }
+
+  /* ── Buttons ── */
+  .action-btn {
+    width: 100%;
+    padding: 12px;
+    border-radius: 12px;
+    border: none;
+    font-family: 'Plus Jakarta Sans', sans-serif;
+    font-size: 0.9rem;
+    font-weight: 600;
+    cursor: pointer;
+    transition: all 0.2s;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+  }
+  .btn-primary {
+    background: linear-gradient(135deg, var(--accent), var(--accent2));
+    color: white;
+  }
+  .btn-primary:hover {
+    opacity: 0.95;
+    transform: translateY(-1px);
+    box-shadow: 0 4px 15px rgba(99, 102, 241, 0.3);
+  }
+  .btn-secondary {
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    color: var(--text);
+  }
+  .btn-secondary:hover {
+    border-color: var(--border-hover);
+    background: rgba(255,255,255,0.02);
+  }
+  .btn-danger {
+    background: rgba(239,68,68,0.1);
+    border: 1px solid rgba(239,68,68,0.2);
+    color: var(--danger);
+  }
+  .btn-danger:hover {
+    background: rgba(239,68,68,0.15);
+  }
+
+  /* ── Data Dashboard ── */
+  .dashboard-grid {
+    display: grid;
+    grid-template-columns: 1fr 1.2fr;
+    gap: 24px;
+    margin-bottom: 24px;
+  }
+  @media (max-width: 1024px) {
+    .dashboard-grid { grid-template-columns: 1fr; }
+  }
+
+  /* ── Pandas Table ── */
+  .stats-container {
+    overflow-x: auto;
+  }
+  .stats-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 0.85rem;
+    text-align: left;
+  }
+  .stats-table th {
+    background: var(--surface2);
+    color: var(--text);
+    font-weight: 600;
+    padding: 12px 16px;
+    border-bottom: 2px solid var(--border);
+    font-family: 'Plus Jakarta Sans', sans-serif;
+  }
+  .stats-table td {
+    padding: 12px 16px;
+    border-bottom: 1px solid var(--border);
+    font-family: 'JetBrains Mono', monospace;
+  }
+  .stats-table tr:hover {
+    background: rgba(255,255,255,0.01);
+  }
+  .channel-pill {
+    display: inline-block;
+    padding: 2px 8px;
+    border-radius: 4px;
+    font-size: 0.75rem;
+    font-weight: 600;
+  }
+  .cp-red { background: rgba(239,68,68,0.15); color: #ef4444; }
+  .cp-green { background: rgba(34,197,94,0.15); color: #22c55e; }
+  .cp-blue { background: rgba(59,130,246,0.15); color: #3b82f6; }
+
+  /* Dominant Colors */
+  .dominant-row {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    margin-top: 18px;
+    padding-top: 18px;
+    border-top: 1px solid var(--border);
+  }
+  .dominant-title {
+    font-size: 0.85rem;
+    color: var(--muted);
+    font-weight: 500;
+  }
+  .color-circles {
+    display: flex;
+    gap: 12px;
+  }
+  .color-bubble {
+    width: 38px; height: 38px;
+    border-radius: 50%;
+    border: 2px solid var(--border);
+    position: relative;
+    cursor: pointer;
+    transition: transform 0.2s;
+  }
+  .color-bubble:hover {
+    transform: scale(1.15) translateY(-2px);
+    box-shadow: 0 4px 10px rgba(0,0,0,0.3);
+  }
+  .color-tooltip {
+    position: absolute;
+    bottom: 100%; left: 50%;
+    transform: translateX(-50%) translateY(-6px);
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    color: var(--text);
+    padding: 4px 8px;
+    border-radius: 6px;
+    font-size: 0.72rem;
+    font-family: 'JetBrains Mono', monospace;
+    white-space: nowrap;
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.15s;
+    box-shadow: 0 4px 12px rgba(0,0,0,0.5);
+  }
+  .color-bubble:hover .color-tooltip {
+    opacity: 1;
+  }
+
+  /* ── Matplotlib Histogram ── */
+  .histogram-panel {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 240px;
+    background: #16161A;
+    border-radius: 12px;
+    overflow: hidden;
+  }
+  .histogram-img {
+    max-width: 100%;
+    height: auto;
+    display: block;
+  }
+
+  /* ── "Behind the Code" Panel ── */
+  .code-panel {
+    margin-top: 24px;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 24px;
+    overflow: hidden;
+  }
+  .code-tab-header {
+    background: var(--surface2);
+    padding: 16px 24px;
+    border-bottom: 1px solid var(--border);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
+  .code-tab-header h3 {
+    font-size: 0.95rem;
+    font-weight: 600;
+    color: var(--text);
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .code-body {
+    padding: 24px;
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 24px;
+  }
+  @media (max-width: 900px) {
+    .code-body { grid-template-columns: 1fr; }
+  }
+  .code-block-wrapper {
+    background: var(--code-bg);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 18px;
+    overflow-x: auto;
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 0.82rem;
+    color: #e2e8f0;
+    line-height: 1.5;
+  }
+  .code-explanation {
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+    font-size: 0.92rem;
+    color: var(--muted);
+    line-height: 1.6;
+  }
+  .code-explanation h4 {
+    font-size: 1rem;
+    color: var(--text);
+    font-weight: 600;
+  }
+  .highlight-term {
+    color: var(--accent2);
+    font-weight: 600;
+    font-family: 'JetBrains Mono', monospace;
+  }
+
+  /* ── Processing overlay ── */
+  #processing {
+    display: none;
+    position: fixed;
+    inset: 0;
+    background: rgba(0,0,0,0.75);
+    z-index: 200;
+    align-items: center;
+    justify-content: center;
+    backdrop-filter: blur(6px);
+  }
+  #processing.show { display: flex; }
+  .processing-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 20px;
+    padding: 40px;
+    text-align: center;
+    box-shadow: 0 15px 40px rgba(0,0,0,0.5);
+  }
+  .spinner {
+    width: 48px; height: 48px;
+    border: 4px solid var(--border);
+    border-top-color: var(--accent);
+    border-radius: 50%;
+    animation: spin 0.8s linear infinite;
+    margin: 0 auto 20px;
+  }
+  @keyframes spin { to { transform: rotate(360deg); } }
+
+  /* ── Toast ── */
+  #toast {
+    position: fixed;
+    bottom: 32px; right: 32px;
+    padding: 14px 24px;
+    border-radius: 12px;
+    font-size: 0.9rem;
+    font-weight: 600;
+    transform: translateY(100px);
+    opacity: 0;
+    transition: all 0.3s cubic-bezier(0.16, 1, 0.3, 1);
+    z-index: 300;
+    border: 1px solid;
+    box-shadow: 0 10px 25px rgba(0,0,0,0.3);
+  }
+  #toast.show { transform: translateY(0); opacity: 1; }
+  #toast.success { background: rgba(16,185,129,0.12); border-color: var(--success); color: var(--success); }
+  #toast.error   { background: rgba(239,68,68,0.12); border-color: var(--danger); color: var(--danger); }
+
+  /* Info chips */
+  .info-row {
+    display: flex;
+    gap: 10px;
+    margin-bottom: 18px;
+  }
+  .info-chip {
+    font-size: 0.75rem;
+    font-family: 'JetBrains Mono', monospace;
+    padding: 6px 12px;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 20px;
+    color: var(--muted);
+  }
+
+  @media (max-width: 768px) {
+    .editor-grid { grid-template-columns: 1fr; }
+    header { padding: 16px 20px; }
+    main { padding: 24px 16px; }
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="logo">Pixel<span>Lab Image Editor</span></div>
+  <div id="status-pill" class="status-pill ready">● Server Connected</div>
+</header>
+
+<main>
+  <!-- Upload Zone -->
+  <div id="upload-zone">
+    <div class="upload-icon">📊</div>
+    <h2>Upload image for NumPy/Pandas processing</h2>
+    <p>Upload a PNG, JPG, or WEBP. File will be processed in Python using ML/Data libraries.</p>
+    <button class="upload-btn" onclick="document.getElementById('file-input').click()">
+      Choose Image
+    </button>
+    <input type="file" id="file-input" accept="image/*">
+  </div>
+
+  <!-- Editor Dashboard -->
+  <div id="editor">
+    <div class="info-row">
+      <div class="info-chip" id="chip-name">—</div>
+      <div class="info-chip" id="chip-size">—</div>
+      <div class="info-chip" id="chip-dims">—</div>
+    </div>
+
+    <div class="editor-grid">
+      <!-- Image Canvas Panel -->
+      <div class="canvas-panel">
+        <div class="canvas-toolbar">
+          <h3 id="canvas-label">Original Image</h3>
+          <span id="canvas-dims">—</span>
+        </div>
+        <div class="canvas-wrapper" id="canvas-wrapper">
+          <canvas id="main-canvas"></canvas>
+          <!-- Absolute-positioned Crop Selector Box -->
+          <div id="crop-box">
+            <div class="crop-resizer resizer-se"></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Side Controls Panel -->
+      <div class="side-panel">
+        <!-- Tabs -->
+        <div class="mode-tabs">
+          <button class="tab-btn active" id="tab-filter" onclick="switchMode('filter')">🎨 NumPy Filters</button>
+          <button class="tab-btn" id="tab-crop" onclick="switchMode('crop')">✂️ Crop Slicing</button>
+        </div>
+
+        <!-- Filter Panel -->
+        <div id="filter-section" class="panel-card">
+          <div class="panel-body">
+            <div class="filter-grid">
+              <button class="filter-btn active" data-filter="original" onclick="selectFilter('original')">Original</button>
+              <button class="filter-btn" data-filter="grayscale" onclick="selectFilter('grayscale')">Grayscale</button>
+              <button class="filter-btn" data-filter="invert" onclick="selectFilter('invert')">Invert</button>
+              <button class="filter-btn" data-filter="sepia" onclick="selectFilter('sepia')">Sepia</button>
+              <button class="filter-btn" data-filter="blur" onclick="selectFilter('blur')">Box Blur</button>
+              <button class="filter-btn" data-filter="sharpen" onclick="selectFilter('sharpen')">Sharpen</button>
+              <button class="filter-btn" data-filter="edge" onclick="selectFilter('edge')">Edge Detect</button>
+              <button class="filter-btn" data-filter="emboss" onclick="selectFilter('emboss')">Emboss</button>
+              <button class="filter-btn" data-filter="warm" onclick="selectFilter('warm')">Warm Filter</button>
+              <button class="filter-btn" data-filter="cool" onclick="selectFilter('cool')">Cool Filter</button>
+            </div>
+
+            <div class="slider-group">
+              <div class="slider-row">
+                <label>Brightness</label>
+                <span class="val" id="val-brightness">0</span>
+              </div>
+              <input type="range" id="sl-brightness" min="-100" max="100" value="0" onchange="applyEdits()">
+
+              <div class="slider-row">
+                <label>Contrast</label>
+                <span class="val" id="val-contrast">0</span>
+              </div>
+              <input type="range" id="sl-contrast" min="-100" max="100" value="0" onchange="applyEdits()">
+
+              <div class="slider-row">
+                <label>Saturation</label>
+                <span class="val" id="val-saturation">0</span>
+              </div>
+              <input type="range" id="sl-saturation" min="-100" max="100" value="0" onchange="applyEdits()">
+            </div>
+          </div>
+        </div>
+
+        <!-- Crop Panel -->
+        <div id="crop-section" class="panel-card">
+          <div class="panel-body">
+            <p style="font-size:0.85rem; color:var(--muted); margin-bottom:16px;">
+              Draw a box directly on the image above, or enter pixel coordinates below.
+            </p>
+            <div class="crop-inputs">
+              <div class="input-group">
+                <label>X (Left)</label>
+                <input type="number" id="crop-x" value="0" min="0" onchange="updateCropFromInputs()">
+              </div>
+              <div class="input-group">
+                <label>Y (Top)</label>
+                <input type="number" id="crop-y" value="0" min="0" onchange="updateCropFromInputs()">
+              </div>
+              <div class="input-group">
+                <label>Width</label>
+                <input type="number" id="crop-w" value="100" min="1" onchange="updateCropFromInputs()">
+              </div>
+              <div class="input-group">
+                <label>Height</label>
+                <input type="number" id="crop-h" value="100" min="1" onchange="updateCropFromInputs()">
+              </div>
+            </div>
+            <button class="action-btn btn-primary" onclick="executeCrop()">Apply Crop Slicing</button>
+            <button class="action-btn btn-secondary" onclick="resetCropBox()">Clear Crop Box</button>
+          </div>
+        </div>
+
+        <!-- Download & Clear Actions -->
+        <div class="panel-card">
+          <div class="panel-body" style="display:flex; flex-direction:column; gap:10px;">
+            <button class="action-btn btn-primary" onclick="downloadImage()">⬇ Download Image</button>
+            <button class="action-btn btn-secondary" onclick="resetToOriginal()">Reset Edits</button>
+            <button class="action-btn btn-danger" onclick="resetAll()">✕ Upload New Image</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Data Dashboard (Pandas Stats & Matplotlib Chart) -->
+    <div class="dashboard-grid">
+      <!-- Pandas Pixel Table -->
+      <div class="panel-card">
+        <div class="panel-header">
+          <h3>🐼 Pandas Dataframe Statistics</h3>
+        </div>
+        <div class="panel-body">
+          <div class="stats-container">
+            <table class="stats-table">
+              <thead>
+                <tr>
+                  <th>Stat Metric</th>
+                  <th><span class="channel-pill cp-red">Red</span></th>
+                  <th><span class="channel-pill cp-green">Green</span></th>
+                  <th><span class="channel-pill cp-blue">Blue</span></th>
+                </tr>
+              </thead>
+              <tbody id="stats-body">
+                <tr><td>count (pixels)</td><td id="stat-r-count">—</td><td id="stat-g-count">—</td><td id="stat-b-count">—</td></tr>
+                <tr><td>mean (average)</td><td id="stat-r-mean">—</td><td id="stat-g-mean">—</td><td id="stat-b-mean">—</td></tr>
+                <tr><td>std (standard dev)</td><td id="stat-r-std">—</td><td id="stat-g-std">—</td><td id="stat-b-std">—</td></tr>
+                <tr><td>min value</td><td id="stat-r-min">—</td><td id="stat-g-min">—</td><td id="stat-b-min">—</td></tr>
+                <tr><td>25% quantile</td><td id="stat-r-25">—</td><td id="stat-g-25">—</td><td id="stat-b-25">—</td></tr>
+                <tr><td>50% (median)</td><td id="stat-r-50">—</td><td id="stat-g-50">—</td><td id="stat-b-50">—</td></tr>
+                <tr><td>75% quantile</td><td id="stat-r-75">—</td><td id="stat-g-75">—</td><td id="stat-b-75">—</td></tr>
+                <tr><td>max value</td><td id="stat-r-max">—</td><td id="stat-g-max">—</td><td id="stat-b-max">—</td></tr>
+              </tbody>
+            </table>
+          </div>
+          <!-- Dominant Colors -->
+          <div class="dominant-row">
+            <div class="dominant-title">Top 5 Dominant Colors:</div>
+            <div class="color-circles" id="dominant-circles">
+              <!-- JS will insert circles here -->
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Matplotlib Chart -->
+      <div class="panel-card">
+        <div class="panel-header">
+          <h3>📈 Matplotlib Channel Histogram</h3>
+        </div>
+        <div class="panel-body">
+          <div class="histogram-panel" id="histogram-container">
+            <div style="color:var(--muted)">No image loaded</div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- "Behind the Code" interactive presentation for teachers -->
+    <div class="code-panel">
+      <div class="code-tab-header">
+        <h3>💡 Behind the Code — Python & ML Logic Explainer</h3>
+        <span style="font-family: 'JetBrains Mono', monospace; font-size:0.75rem; color:var(--muted)">Interactive Student Notes</span>
+      </div>
+      <div class="code-body">
+        <div class="code-block-wrapper">
+          <pre><code id="live-code-snippet"># Loading code explanation...</code></pre>
+        </div>
+        <div class="code-explanation">
+          <h4 id="expl-title">Grayscale Math & Operations</h4>
+          <p id="expl-desc">Loading explanation...</p>
+          <div style="margin-top:10px; font-size:0.85rem; border-top:1px dashed var(--border); padding-top:12px;">
+            <p><strong>Internship Explanation Guide:</strong></p>
+            <span id="expl-guide" style="font-style:italic;">Loading guide...</span>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</main>
+
+<!-- Processing Spinner -->
+<div id="processing">
+  <div class="processing-card">
+    <div class="spinner"></div>
+    <p style="font-size:0.95rem; color:var(--muted)" id="processing-msg">Running Python Script...</p>
+  </div>
+</div>
+
+<div id="toast"></div>
+
+<script>
+// ─── Application State ───────────────────────────────────────────────────────
+let originalFileBlob = null;   // The original file uploaded by user
+let activeBaseBlob = null;     // The active base file (changes after cropping)
+let currentFilter = 'original';
+let cropMode = false;
+
+// UI Elements
+const canvas = document.getElementById('main-canvas');
+const ctx = canvas.getContext('2d');
+const cropBox = document.getElementById('crop-box');
+const canvasWrapper = document.getElementById('canvas-wrapper');
+
+// ─── Explainers Dictionary for Teachers ──────────────────────────────────────
+const explainers = {
+  original: {
+    title: "Original Image Matrix Representation",
+    code: `# Load Image and convert to a NumPy matrix
+img = Image.open(file.stream).convert("RGBA")
+arr = np.array(img)  # 3D Matrix of shape (H, W, 4)
+
+# Separate colors and alpha (transparency) channel
+# Cast RGB to float64 to perform precision arithmetic
+rgb = arr[:, :, :3].astype(np.float64)
+alpha = arr[:, :, 3:4]`,
+    desc: "Images are imported as 3D matrices in Python using <span class='highlight-term'>np.array()</span> with dimensions corresponding to <span class='highlight-term'>[Height, Width, RGBA Channels]</span>. The RGB values span from <span class='highlight-term'>0 to 255</span>. For math computations, we convert the matrix elements to float to prevent integer overflow.",
+    guide: "Explain to your teachers that images are just grid matrices of numbers. By loading the image into a NumPy array, we gain direct, high-performance mathematical access to modify individual pixel values."
+  },
+  grayscale: {
+    title: "Grayscale Matrix Operations (NumPy)",
+    code: `# standard ITU-R 601 grayscale weights matrix
+gray = 0.299 * rgb[:,:,0] + 0.587 * rgb[:,:,1] + 0.114 * rgb[:,:,2]
+
+# Stack single-channel gray back to 3-channel RGB
+rgb = np.stack([gray, gray, gray], axis=2)`,
+    desc: "To convert RGB to Grayscale, we perform a weighted average of the Red, Green, and Blue channels. The weights <span class='highlight-term'>[0.299, 0.587, 0.114]</span> mimic human eye sensitivity to brightness. We use <span class='highlight-term'>np.stack</span> to expand the 2D grayscale back into a 3D RGB array.",
+    guide: "Point out that instead of writing slow Python pixel-by-pixel nested loops, we do this in one vectorized line: NumPy operates on the entire array in parallel using optimized C code."
+  },
+  invert: {
+    title: "Invert Color Filter (NumPy Arithmetic)",
+    code: `# Subtract current RGB values from maximum intensity (255)
+rgb = 255.0 - rgb`,
+    desc: "Inverting colors replaces each pixel color component with its mathematical opposite. Because colors range from 0 to 255, we simply subtract the channel values from <span class='highlight-term'>255.0</span>.",
+    guide: "Highlight that this demonstrates NumPy's broadcasting: subtracting a matrix from a scalar subtracts that scalar from every individual element in the matrix automatically."
+  },
+  sepia: {
+    title: "Sepia Matrix Transformation (NumPy Linear Algebra)",
+    code: `# Matrix transformation weights for Sepia look
+r = rgb[:,:,0] * 0.393 + rgb[:,:,1] * 0.769 + rgb[:,:,2] * 0.189
+g = rgb[:,:,0] * 0.349 + rgb[:,:,1] * 0.686 + rgb[:,:,2] * 0.168
+b = rgb[:,:,0] * 0.272 + rgb[:,:,1] * 0.534 + rgb[:,:,2] * 0.131
+
+rgb = np.stack([r, g, b], axis=2)`,
+    desc: "Sepia filter maps the RGB vectors to a new warm color space using a linear matrix multiplication. Each output channel is a weighted linear combination of all three input channels.",
+    guide: "Explain that this is a classic linear transformation in image processing, easily computed by combining slicing and element-wise matrix operations in NumPy."
+  },
+  blur: {
+    title: "Box Blur Filter (2D Convolution using NumPy)",
+    code: `# 5x5 Box Blur Kernel
+kernel = np.ones((5, 5)) / 25.0
+
+# Apply convolution using padded slicing
+padded = np.pad(rgb, ((2,2), (2,2), (0,0)), mode='edge')
+output = np.zeros_like(rgb)
+for i in range(5):
+    for j in range(5):
+        output += padded[i:i+h, j:j+w] * kernel[i, j]`,
+    desc: "A Box Blur applies a convolution using a <span class='highlight-term'>5x5 matrix of 1/25 values</span>. For each pixel, it averages the color values of itself and its 24 neighbors. We pad the boundaries using <span class='highlight-term'>np.pad</span> to preserve image border details.",
+    guide: "This shows teachers you understand image filtering convolutions! Slicing offset sub-matrices in NumPy allows us to do convolution without nested loops over the pixels."
+  },
+  sharpen: {
+    title: "High-Pass Sharpening (2D Convolution)",
+    code: `# 3x3 Sharpen Kernel
+kernel = np.array([
+    [ 0, -1,  0],
+    [-1,  5, -1],
+    [ 0, -1,  0]
+])
+rgb = apply_convolution(rgb, kernel)`,
+    desc: "Sharpening amplifies the differences between neighboring pixels. The kernel weights subtract adjacent pixel values and multiplies the center pixel by 5, boosting high frequencies (details).",
+    guide: "Show this as another application of convolution. Changing the weights in the kernel array changes the filter from a blur to a sharpener."
+  },
+  edge: {
+    title: "Edge Detection (Laplacian Gradient Convolution)",
+    code: `# Laplacian High-Frequency Detection Kernel
+kernel = np.array([
+    [-1, -1, -1],
+    [-1,  8, -1],
+    [-1, -1, -1]
+])
+rgb = apply_convolution(rgb, kernel)`,
+    desc: "The Laplacian kernel calculates the second spatial derivative of the image intensity. It outputs near-zero in flat areas and spikes at sudden intensity shifts (edges). The result is converted to grayscale to show edge contours.",
+    guide: "This is basic machine vision! Edge detection is a core preprocessing step in computer vision/ML tasks like object detection and image segmentation."
+  },
+  emboss: {
+    title: "Embossing Relief Filter (NumPy Convolution & Offset)",
+    code: `# 3x3 Emboss Kernel
+kernel = np.array([
+    [-2, -1,  0],
+    [-1,  1,  1],
+    [ 0,  1,  2]
+])
+# Apply convolution and shift midpoint brightness to 128
+rgb = apply_convolution(rgb, kernel) + 128.0`,
+    desc: "Embossing calculates difference gradients in an asymmetrical direction, giving a 3D relief illusion. We add <span class='highlight-term'>128.0</span> to center the background values around neutral gray.",
+    guide: "Explain that by shifting the binned gradient by 128, negative gradients (darker) and positive gradients (lighter) highlight against the gray background."
+  },
+  warm: {
+    title: "Warm Temperature Shift (NumPy Color Multipliers)",
+    code: `# Multiply Red channel and reduce Blue channel
+rgb[:, :, 0] = rgb[:, :, 0] * 1.15
+rgb[:, :, 2] = rgb[:, :, 2] * 0.85`,
+    desc: "To make an image look warmer, we apply simple scaling multipliers to boost the warm Red channel by <span class='highlight-term'>+15%</span> and attenuate the cool Blue channel by <span class='highlight-term'>-15%</span>.",
+    guide: "This is a great example of slicing specific columns along the 3rd axis (channel axis) in NumPy: rgb[:, :, 0] targets red, and rgb[:, :, 2] targets blue."
+  },
+  cool: {
+    title: "Cool Temperature Shift (NumPy Color Multipliers)",
+    code: `# Reduce Red channel and multiply Blue channel
+rgb[:, :, 0] = rgb[:, :, 0] * 0.85
+rgb[:, :, 2] = rgb[:, :, 2] * 1.15`,
+    desc: "Cooling maps colors toward the blue spectrum. We diminish the Red channel by <span class='highlight-term'>-15%</span> and elevate the Blue channel by <span class='highlight-term'>+15%</span>.",
+    guide: "Similar to the warm filter, this demonstrates high-performance, in-place index arithmetic on specific channels in NumPy."
+  },
+  crop: {
+    title: "Crop Slicing (NumPy Submatrix Extraction)",
+    code: `# Extract submatrix using slice notation: array[y1:y2, x1:x2]
+cropped = rgb[crop_y : crop_y + crop_h, crop_x : crop_x + crop_w]
+alpha = alpha[crop_y : crop_y + crop_h, crop_x : crop_x + crop_w]`,
+    desc: "NumPy handles cropping via array slicing. We specify coordinates: <span class='highlight-term'>[Y_Start : Y_End, X_Start : X_End]</span> to instantly extract the submatrix without duplicating memory allocation.",
+    guide: "Emphasize that crop slicing in NumPy is incredibly memory efficient. It creates a 'view' or slice of the underlying array, representing a sub-grid of the coordinate boundaries."
+  },
+  pandas: {
+    title: "Pixel Statistics Analysis (Pandas DataFrames)",
+    code: `# Flatten HxW image grid into table of pixels (num_pixels, 3)
+flat_pixels = rgb.reshape(-1, 3)
+df = pd.DataFrame(flat_pixels, columns=['Red', 'Green', 'Blue'])
+
+# Compute summary stats (mean, std, min, max, percentiles)
+stats_dict = df.describe().round(2).to_dict()`,
+    desc: "We flatten the 3D RGB array into a 2D table of shape <span class='highlight-term'>(Height*Width, 3)</span>. This table represents a database where rows are pixels and columns are color channels. Loading it into a <span class='highlight-term'>pd.DataFrame</span> allows us to run statistical operations like <span class='highlight-term'>df.describe()</span>.",
+    guide: "Show this to explain the Pandas portion. Pandas is the standard library for data science. Converting the image pixels to a DataFrame allows us to perform fast, analytical queries on color distribution metrics."
+  },
+  matplotlib: {
+    title: "Intensity Distribution Plotting (Matplotlib)",
+    code: `# Create histogram curves for Red, Green, and Blue channels
+fig, ax = plt.subplots(figsize=(6, 3))
+ax.hist(df['Red'], bins=256, range=(0, 256), color='red', alpha=0.5, label='Red')
+ax.hist(df['Green'], bins=256, range=(0, 256), color='green', alpha=0.5, label='Green')
+ax.hist(df['Blue'], bins=256, range=(0, 256), color='blue', alpha=0.5, label='Blue')
+
+# Save plot figure directly to base64 stream
+plt.savefig(plot_buf, format='PNG')`,
+    desc: "We use Matplotlib's <span class='highlight-term'>ax.hist()</span> to plot the count of pixel occurrences for every color intensity value (0 to 255) across the Red, Green, and Blue channels, producing a color channel distribution curve.",
+    guide: "Tell teachers that the histogram represents the luminance balance. Peaks to the left mean dark shadows (low pixel values), and peaks to the right mean bright highlights (high pixel values)."
+  }
+};
+
+// Update the code explainer panel
+function updateExplainer(key) {
+  const exp = explainers[key];
+  if (!exp) return;
+  document.getElementById('expl-title').textContent = exp.title;
+  document.getElementById('live-code-snippet').textContent = exp.code;
+  document.getElementById('expl-desc').innerHTML = exp.desc;
+  document.getElementById('expl-guide').textContent = exp.guide;
+}
+
+// ─── File Upload ─────────────────────────────────────────────────────────────
+const fileInput = document.getElementById('file-input');
+const uploadZone = document.getElementById('upload-zone');
+
+uploadZone.addEventListener('click', () => fileInput.click());
+uploadZone.addEventListener('dragover', e => { e.preventDefault(); uploadZone.style.border = '2px dashed var(--accent)'; });
+uploadZone.addEventListener('dragleave', () => uploadZone.style.border = '2px dashed var(--border)');
+uploadZone.addEventListener('drop', e => {
+  e.preventDefault();
+  uploadZone.style.border = '2px dashed var(--border)';
+  const f = e.dataTransfer.files[0];
+  if (f && f.type.startsWith('image/')) loadInitialFile(f);
+});
+fileInput.addEventListener('change', () => { if(fileInput.files[0]) loadInitialFile(fileInput.files[0]); });
+
+function loadInitialFile(file) {
+  originalFileBlob = file;
+  activeBaseBlob = file;
+  
+  // Update UI metadata
+  document.getElementById('chip-name').textContent = file.name;
+  document.getElementById('chip-size').textContent = formatBytes(file.size);
+  
+  // Transition views
+  uploadZone.style.display = 'none';
+  document.getElementById('editor').style.display = 'block';
+  
+  // Run initial server processing to sync stats/histogram
+  syncEdits(true);
+}
+
+// ─── Mode Tabs ───────────────────────────────────────────────────────────────
+function switchMode(mode) {
+  cropMode = (mode === 'crop');
+  document.getElementById('tab-filter').classList.toggle('active', mode === 'filter');
+  document.getElementById('tab-crop').classList.toggle('active', mode === 'crop');
+  document.getElementById('filter-section').style.display = mode === 'filter' ? 'block' : 'none';
+  document.getElementById('crop-section').style.display   = mode === 'crop'   ? 'block' : 'none';
+  
+  canvas.style.cursor = cropMode ? 'crosshair' : 'default';
+  
+  if (cropMode) {
+    updateExplainer('crop');
+    initCropDrawing();
+  } else {
+    updateExplainer(currentFilter);
+    disableCropDrawing();
+  }
+}
+
+// ─── Process & Sync API Calls ────────────────────────────────────────────────
+function selectFilter(name) {
+  currentFilter = name;
+  document.querySelectorAll('.filter-btn').forEach(btn => {
+    btn.classList.toggle('active', btn.getAttribute('data-filter') === name);
+  });
+  document.getElementById('canvas-label').textContent = name === 'original' ? 'Original Image' : `${name.toUpperCase()} FILTER`;
+  updateExplainer(name);
+  applyEdits();
+}
+
+function applyEdits() {
+  syncEdits(false);
+}
+
+// Debounce helper if needed, but since it's local, 'change' event on sliders is fast enough.
+async function syncEdits(isFirstLoad = false) {
+  if (!activeBaseBlob) return;
+  
+  showProcessing(isFirstLoad ? "Initializing stats & histogram..." : "Applying edits in Python...");
+  
+  const fd = new FormData();
+  fd.append("image", activeBaseBlob);
+  fd.append("filter", currentFilter);
+  fd.append("brightness", document.getElementById('sl-brightness').value);
+  fd.append("contrast", document.getElementById('sl-contrast').value);
+  fd.append("saturation", document.getElementById('sl-saturation').value);
+  
+  // Update sliders text
+  document.getElementById('val-brightness').textContent = document.getElementById('sl-brightness').value;
+  document.getElementById('val-contrast').textContent = document.getElementById('sl-contrast').value;
+  document.getElementById('val-saturation').textContent = document.getElementById('sl-saturation').value;
+
+  try {
+    const res = await fetch("/process", {
+      method: "POST",
+      body: fd
+    });
+    
+    if (!res.ok) {
+      const err = await res.json();
+      throw new Error(err.error || "Server processing failed");
+    }
+    
+    const data = await res.json();
+    
+    // 1. Render processed image to canvas
+    await drawBase64ToCanvas(data.image);
+    
+    // 2. Render Matplotlib histogram
+    renderHistogram(data.histogram);
+    
+    // 3. Update Pandas statistics table
+    updateStatsTable(data.stats);
+    
+    // 4. Update Dominant color bubbles
+    updateDominantColors(data.dominant_colors);
+    
+    // Update labels
+    document.getElementById('canvas-dims').textContent = `${data.width} × ${data.height}`;
+    document.getElementById('chip-dims').textContent = `${data.width} × ${data.height}`;
+    
+    if (isFirstLoad) {
+      updateExplainer('original');
+      showToast("Image analyzing completed!", "success");
+    } else {
+      showToast("Filter applied successfully!", "success");
+    }
+  } catch (err) {
+    showToast(err.message, "error");
+    console.error(err);
+  } finally {
+    hideProcessing();
+  }
+}
+
+// ─── Drawing Canvas ──────────────────────────────────────────────────────────
+let canvasScale = 1;
+function drawBase64ToCanvas(base64Str) {
+  return new Promise((resolve) => {
+    const img = new Image();
+    img.onload = () => {
+      // Calculate responsive scale to fit container
+      const maxW = canvasWrapper.offsetWidth - 64;
+      const maxH = 540;
+      const scaleW = Math.min(1, maxW / img.naturalWidth);
+      const scaleH = Math.min(1, maxH / img.naturalHeight);
+      canvasScale = Math.min(scaleW, scaleH);
+      
+      canvas.width = img.naturalWidth;
+      canvas.height = img.naturalHeight;
+      ctx.drawImage(img, 0, 0);
+      
+      // Set responsive layout display size
+      canvas.style.width = Math.round(img.naturalWidth * canvasScale) + 'px';
+      canvas.style.height = Math.round(img.naturalHeight * canvasScale) + 'px';
+      
+      resolve();
+    };
+    img.src = base64Str;
+  });
+}
+
+// ─── Histogram & Stats updates ──────────────────────────────────────────────
+function renderHistogram(base64Str) {
+  const container = document.getElementById('histogram-container');
+  container.innerHTML = `<img src="${base64Str}" class="histogram-img" alt="Matplotlib Histogram">`;
+}
+
+function updateStatsTable(stats) {
+  // stats schema: { Red: { count: x, mean: y, ...}, Green: {...}, Blue: {...} }
+  const metrics = ['count', 'mean', 'std', 'min', '25%', '50%', '75%', 'max'];
+  metrics.forEach(m => {
+    const rVal = stats.Red[m] !== undefined ? stats.Red[m] : '—';
+    const gVal = stats.Green[m] !== undefined ? stats.Green[m] : '—';
+    const bVal = stats.Blue[m] !== undefined ? stats.Blue[m] : '—';
+    
+    // Match row element (dots in ID replaced for percent signs)
+    const idSuffix = m.replace('%', '');
+    document.getElementById(`stat-r-${idSuffix}`).textContent = rVal;
+    document.getElementById(`stat-g-${idSuffix}`).textContent = gVal;
+    document.getElementById(`stat-b-${idSuffix}`).textContent = bVal;
+  });
+}
+
+function updateDominantColors(colors) {
+  const container = document.getElementById('dominant-circles');
+  container.innerHTML = '';
+  colors.forEach(c => {
+    const bubble = document.createElement('div');
+    bubble.className = 'color-bubble';
+    bubble.style.backgroundColor = c.hex;
+    bubble.innerHTML = `<div class="color-tooltip">RGB(${c.r}, ${c.g}, ${c.b})<br>${c.hex} (${c.percentage}%)</div>`;
+    container.appendChild(bubble);
+  });
+}
+
+// ─── Crop Slicing Logic ──────────────────────────────────────────────────────
+let isDrawingCrop = false;
+let startX = 0, startY = 0;
+let cropCoords = { x: 0, y: 0, w: 0, h: 0 };
+
+function initCropDrawing() {
+  canvas.addEventListener('mousedown', cropMouseDown);
+  canvas.addEventListener('mousemove', cropMouseMove);
+  window.addEventListener('mouseup', cropMouseUp);
+  resetCropBox();
+}
+
+function disableCropDrawing() {
+  canvas.removeEventListener('mousedown', cropMouseDown);
+  canvas.removeEventListener('mousemove', cropMouseMove);
+  window.removeEventListener('mouseup', cropMouseUp);
+  cropBox.style.display = 'none';
+}
+
+function cropMouseDown(e) {
+  if (!cropMode) return;
+  isDrawingCrop = true;
+  const rect = canvas.getBoundingClientRect();
+  startX = (e.clientX - rect.left) / canvasScale;
+  startY = (e.clientY - rect.top) / canvasScale;
+  
+  cropCoords.x = Math.round(startX);
+  cropCoords.y = Math.round(startY);
+  cropCoords.w = 1;
+  cropCoords.h = 1;
+  
+  updateCropInputs();
+  renderCropBox();
+}
+
+function cropMouseMove(e) {
+  if (!cropMode || !isDrawingCrop) return;
+  const rect = canvas.getBoundingClientRect();
+  const currX = (e.clientX - rect.left) / canvasScale;
+  const currY = (e.clientY - rect.top) / canvasScale;
+  
+  const x = Math.max(0, Math.min(startX, currX));
+  const y = Math.max(0, Math.min(startY, currY));
+  const w = Math.min(canvas.width - x, Math.abs(currX - startX));
+  const h = Math.min(canvas.height - y, Math.abs(currY - startY));
+  
+  cropCoords.x = Math.round(x);
+  cropCoords.y = Math.round(y);
+  cropCoords.w = Math.round(w);
+  cropCoords.h = Math.round(h);
+  
+  updateCropInputs();
+  renderCropBox();
+}
+
+function cropMouseUp() {
+  isDrawingCrop = false;
+}
+
+function renderCropBox() {
+  const canvRect = canvas.getBoundingClientRect();
+  const wrapRect = canvasWrapper.getBoundingClientRect();
+  const offsetLeft = canvRect.left - wrapRect.left;
+  const offsetTop = canvRect.top - wrapRect.top;
+  
+  cropBox.style.display = 'block';
+  cropBox.style.left = (offsetLeft + cropCoords.x * canvasScale) + 'px';
+  cropBox.style.top = (offsetTop + cropCoords.y * canvasScale) + 'px';
+  cropBox.style.width = (cropCoords.w * canvasScale) + 'px';
+  cropBox.style.height = (cropCoords.h * canvasScale) + 'px';
+}
+
+function updateCropInputs() {
+  document.getElementById('crop-x').value = cropCoords.x;
+  document.getElementById('crop-y').value = cropCoords.y;
+  document.getElementById('crop-w').value = cropCoords.w;
+  document.getElementById('crop-h').value = cropCoords.h;
+}
+
+function updateCropFromInputs() {
+  cropCoords.x = Math.max(0, Math.min(canvas.width - 1, parseInt(document.getElementById('crop-x').value) || 0));
+  cropCoords.y = Math.max(0, Math.min(canvas.height - 1, parseInt(document.getElementById('crop-y').value) || 0));
+  cropCoords.w = Math.max(1, Math.min(canvas.width - cropCoords.x, parseInt(document.getElementById('crop-w').value) || 10));
+  cropCoords.h = Math.max(1, Math.min(canvas.height - cropCoords.y, parseInt(document.getElementById('crop-h').value) || 10));
+  
+  // Sync fields back to clamped values
+  updateCropInputs();
+  if (cropMode) renderCropBox();
+}
+
+function resetCropBox() {
+  cropCoords = { x: 0, y: 0, w: Math.round(canvas.width), h: Math.round(canvas.height) };
+  updateCropInputs();
+  if (cropMode) renderCropBox();
+}
+
+async function executeCrop() {
+  if (!activeBaseBlob) return;
+  showProcessing("Applying crop slicing in Python...");
+  
+  const fd = new FormData();
+  fd.append("image", activeBaseBlob);
+  fd.append("filter", currentFilter);
+  fd.append("brightness", document.getElementById('sl-brightness').value);
+  fd.append("contrast", document.getElementById('sl-contrast').value);
+  fd.append("saturation", document.getElementById('sl-saturation').value);
+  
+  fd.append("crop_x", cropCoords.x);
+  fd.append("crop_y", cropCoords.y);
+  fd.append("crop_w", cropCoords.w);
+  fd.append("crop_h", cropCoords.h);
+  
+  try {
+    const res = await fetch("/process", {
+      method: "POST",
+      body: fd
+    });
+    
+    if (!res.ok) {
+      const err = await res.json();
+      throw new Error(err.error || "Server crop failed");
+    }
+    
+    const data = await res.json();
+    
+    // Save new cropped image data URL as the active base blob
+    const cropBlob = dataURLtoBlob(data.image);
+    activeBaseBlob = cropBlob;
+    
+    // Reset inputs & filters to original because the backend has now applied it
+    // reset crop UI elements
+    cropBox.style.display = 'none';
+    
+    await drawBase64ToCanvas(data.image);
+    renderHistogram(data.histogram);
+    updateStatsTable(data.stats);
+    updateDominantColors(data.dominant_colors);
+    
+    document.getElementById('canvas-dims').textContent = `${data.width} × ${data.height}`;
+    document.getElementById('chip-dims').textContent = `${data.width} × ${data.height}`;
+    
+    // Reset filter parameters in frontend since crop coordinates were fully merged into new base
+    resetSliders();
+    selectFilter('original');
+    
+    showToast("Image cropped & sliced!", "success");
+    
+    // Return to filter panel
+    switchMode('filter');
+  } catch (err) {
+    showToast(err.message, "error");
+    console.error(err);
+  } finally {
+    hideProcessing();
+  }
+}
+
+// Helper to convert base64 image back to binary blob for uploading
+function dataURLtoBlob(dataurl) {
+  let arr = dataurl.split(','), mime = arr[0].match(/:(.*?);/)[1],
+      bstr = atob(arr[1]), n = bstr.length, u8arr = new Uint8Array(n);
+  while(n--){
+      u8arr[n] = bstr.charCodeAt(n);
+  }
+  return new Blob([u8arr], {type:mime});
+}
+
+// ─── Actions & Resets ────────────────────────────────────────────────────────
+function resetSliders() {
+  ['brightness', 'contrast', 'saturation'].forEach(s => {
+    document.getElementById('sl-' + s).value = 0;
+    document.getElementById('val-' + s).textContent = 0;
+  });
+}
+
+function resetToOriginal() {
+  if (!originalFileBlob) return;
+  activeBaseBlob = originalFileBlob;
+  resetSliders();
+  selectFilter('original');
+  switchMode('filter');
+  showToast("Edits reset to original image", "success");
+}
+
+function resetAll() {
+  originalFileBlob = null;
+  activeBaseBlob = null;
+  document.getElementById('editor').style.display = 'none';
+  uploadZone.style.display = 'block';
+  fileInput.value = '';
+  resetSliders();
+  selectFilter('original');
+  switchMode('filter');
+}
+
+function downloadImage() {
+  // Download currently displayed canvas content
+  const a = document.createElement('a');
+  a.download = 'pixellab_edited.png';
+  a.href = canvas.toDataURL('image/png');
+  a.click();
+  showToast("Image downloaded successfully!", "success");
+}
+
+// ─── Helper Functions ────────────────────────────────────────────────────────
+function formatBytes(bytes) {
+  if (bytes === 0) return '0 B';
+  const k = 1024;
+  const sizes = ['B', 'KB', 'MB'];
+  const i = Math.floor(Math.log(bytes) / Math.log(k));
+  return parseFloat((bytes / Math.pow(k, i)).toFixed(2)) + ' ' + sizes[i];
+}
+
+function showProcessing(msg) {
+  document.getElementById('processing-msg').textContent = msg || 'Running...';
+  document.getElementById('processing').classList.add('show');
+}
+function hideProcessing() {
+  document.getElementById('processing').classList.remove('show');
+}
+
+function showToast(msg, type = 'success') {
+  const toast = document.getElementById('toast');
+  toast.textContent = msg;
+  toast.className = 'show ' + type;
+  setTimeout(() => {
+    toast.className = '';
+  }, 3000);
+}
+</script>
+</body>
+</html>
